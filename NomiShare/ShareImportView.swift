@@ -9,12 +9,15 @@ struct ShareImportView: View {
         case starting
         case needsLogin
         case noLink
+        case consent
         case importing
         case done(Recipe, foundRecipe: Bool)
         case failed(String)
     }
 
     @State private var phase: Phase = .starting
+    /// Wartet auf die Antwort im Zustimmungs-Blatt (die Erweiterung zeigt es direkt hier)
+    @State private var consentAnswer: CheckedContinuation<Bool, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +47,16 @@ struct ShareImportView: View {
         switch phase {
         case .starting, .importing:
             ImportProgressView()
+        case .consent:
+            VStack {
+                Spacer()
+                ConsentPrompt(kind: .claude) { granted in
+                    consentAnswer?.resume(returning: granted)
+                    consentAnswer = nil
+                }
+                .background(Color.surface, in: .rect(cornerRadius: Metrics.cardRadius))
+                Spacer()
+            }
         case .needsLogin:
             message(
                 emoji: "🔑",
@@ -111,6 +124,17 @@ struct ShareImportView: View {
         let photos = input.images.compactMap(UIImage.init(data:))
         guard input.url != nil || !photos.isEmpty else {
             phase = .noLink
+            return
+        }
+        // Import braucht Claude – ohne Okay fragt die Erweiterung hier, nicht erst in der App
+        AIConsent.shared.ask = { _ in
+            await withCheckedContinuation { continuation in
+                consentAnswer = continuation
+                withAnimation(.smooth) { phase = .consent }
+            }
+        }
+        guard await AIConsent.shared.ensure(.claude) else {
+            phase = .failed(AIConsent.Declined().errorDescription ?? "")
             return
         }
         phase = .importing

@@ -69,7 +69,7 @@ Ihr landet in einem Demo-Haushalt mit Beispielrezepten.
 
 Anmeldung mit eigener E-Mail ist ebenfalls möglich (6-stelliger Code per Mail).
 
-KI-Funktionen (Fragen an nomi, Vorschläge, Rezept-Import aus Links und Fotos) nutzen Claude von Anthropic; vorgelesen wird mit einer Stimme von ElevenLabs. Ein Tagesbudget pro Haushalt verhindert Missbrauch. Konto löschen: Profil oben rechts → „Konto löschen“.
+KI-Funktionen (Fragen an nomi, Vorschläge, Rezept-Import aus Links und Fotos) nutzen Claude von Anthropic; vorgelesen wird mit einer Stimme von ElevenLabs. Bevor zum ersten Mal Daten an Anthropic bzw. ElevenLabs gehen, fragt die App ausdrücklich (Blatt „Darf nomi dafür KI nutzen?“ bei der ersten Frage an nomi, „Soll nomi mit eigener Stimme sprechen?“ beim ersten Vorlesen); ändern lässt sich das im Profil unter „KI und Stimme“. Ohne Zustimmung geht nichts an diese Dienste, das prüft auch der Server. Ein Tagesbudget pro Haushalt verhindert Missbrauch. Konto löschen: Profil oben rechts → „Konto löschen“.
 
 Kontakt für Rückfragen: [E-Mail-Adresse], [Telefonnummer]
 

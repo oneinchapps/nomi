@@ -2,11 +2,12 @@
 //
 // POST { text } → audio/mpeg
 //   503, wenn ElevenLabs nicht eingerichtet ist – die App liest dann mit der Stimme des Geräts vor.
-//   429 bei aufgebrauchtem Tagesbudget (dieselbe Kostenbremse wie für Claude, Protokoll als „speak“).
+//   428 ohne Zustimmung zur Stimme (ai_consents.voice), 429 bei aufgebrauchtem Tagesbudget (dieselbe Kostenbremse wie für Claude, Protokoll als „speak“).
 
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { BudgetExceeded, budgetResponse, ensureBudget, saveSpend } from "../_shared/budget.ts";
+import { ConsentMissing, consentResponse, ensureConsent } from "../_shared/consent.ts";
 import { costMicros, elevenLabsRequest, speakableText, voiceConfig } from "./voice.ts";
 
 export default {
@@ -31,8 +32,10 @@ export default {
     const householdId: string = membership.household_id;
 
     try {
+      await ensureConsent(ctx.supabaseAdmin, userId, "voice");
       await ensureBudget(ctx.supabaseAdmin, householdId);
     } catch (e) {
+      if (e instanceof ConsentMissing) return consentResponse(e);
       if (e instanceof BudgetExceeded) return budgetResponse(e);
       throw e;
     }

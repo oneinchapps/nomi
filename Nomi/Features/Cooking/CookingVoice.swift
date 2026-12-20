@@ -63,14 +63,18 @@ final class CookingVoice {
     @ObservationIgnored private var mutedUntil = Date.distantPast
     /// UI-Tests: kein Mikrofon, Gesagtes kommt über `inject`
     @ObservationIgnored private let isSimulated: Bool
+    /// UI-Tests: trotz Simulation vorlesen (für die Frage zu nomis Stimme)
+    @ObservationIgnored private let speaksWhenSimulated: Bool
     @ObservationIgnored private var injectedSegment = 0.0
 
     init() {
         speaker.managesSession = false
         #if DEBUG
         isSimulated = ProcessInfo.processInfo.environment["NOMI_VOICE_TEST"] == "1"
+        speaksWhenSimulated = ProcessInfo.processInfo.environment["NOMI_VOICE_SPEAK"] == "1"
         #else
         isSimulated = false
+        speaksWhenSimulated = false
         #endif
     }
 
@@ -227,7 +231,7 @@ final class CookingVoice {
     private func show(_ reply: Reply) {
         self.reply = reply
         phase = .answering
-        if let speech = reply.speech, !isSimulated {
+        if let speech = reply.speech, !isSimulated || speaksWhenSimulated {
             speaker.speak(speech)
         }
         replyTask?.cancel()

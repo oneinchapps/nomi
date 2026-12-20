@@ -17,6 +17,7 @@ import { ClaudeError, structured } from "../_shared/recipe.ts";
 import { expandIdea } from "../_shared/expand.ts";
 import { COOKING_SCHEMA, cookingSystemPrompt, cookingUserPrompt, type CookingRequest, type CookingResult, parseCookingRequest } from "./cooking.ts";
 import { BudgetExceeded, budgetResponse, ensureBudget, saveUsage, UsageMeter } from "../_shared/budget.ts";
+import { ConsentMissing, consentResponse, ensureConsent } from "../_shared/consent.ts";
 import {
   addDays,
   ASSISTANT_SCHEMA,
@@ -48,6 +49,7 @@ export default {
     if (!userId) return error(401, "Bitte melde dich an.");
 
     try {
+      await ensureConsent(ctx.supabaseAdmin, userId, "claude");
       if (body.mode === "cooking") {
         const request = parseCookingRequest(body);
         if (!request) return error(400, "Was möchtest du nomi fragen?");
@@ -56,6 +58,7 @@ export default {
       return await reply(ctx.supabase, ctx.supabaseAdmin, userId, text);
     } catch (e) {
       if (e instanceof BudgetExceeded) return budgetResponse(e);
+      if (e instanceof ConsentMissing) return consentResponse(e);
       console.error("assistant failed", e);
       if (e instanceof Anthropic.RateLimitError) {
         return error(503, "nomi ist gerade ausgelastet. Probier es in einer Minute noch mal.");

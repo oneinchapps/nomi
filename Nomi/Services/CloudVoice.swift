@@ -15,8 +15,10 @@ enum CloudVoice {
     static let timeout: TimeInterval = 8
 
     static func audio(for text: String) async -> Data? {
-        if let cached = cache[text] { return cached }
         guard !isDisabled, !isSkippedForTests else { return nil }
+        // Ohne Okay der Person geht kein Text an ElevenLabs – beim ersten Mal fragt nomi
+        guard await AIConsent.shared.ensure(.voice) else { return nil }
+        if let cached = cache[text] { return cached }
         do {
             let data: Data = try await supabase.functions.invoke(
                 "speak",
@@ -28,6 +30,8 @@ enum CloudVoice {
         } catch let FunctionsError.httpError(code, _) {
             // 503 = keine Stimme eingerichtet, 429 = Tageslimit; 502 kann ein Aussetzer sein
             if code == 503 || code == 429 { isDisabled = true }
+            // 428 = keine Zustimmung gespeichert (z. B. auf einem anderen Gerät widerrufen): beim nächsten Mal neu fragen
+            if code == 428 { AIConsent.shared.invalidate(.voice) }
             return nil
         } catch {
             return nil

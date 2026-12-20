@@ -14,6 +14,7 @@ import { withSupabase } from "@supabase/server";
 import { ClaudeError, structured } from "../_shared/recipe.ts";
 import { expandIdea } from "../_shared/expand.ts";
 import { BudgetExceeded, budgetResponse, ensureBudget, saveUsage, UsageMeter } from "../_shared/budget.ts";
+import { ConsentMissing, consentResponse, ensureConsent } from "../_shared/consent.ts";
 import {
   type CandidateRow,
   type Idea,
@@ -41,11 +42,15 @@ export default {
     // Kostenbremse: Budget prüfen die Aktionen selbst (sie kennen den Haushalt), gespeichert wird hier
     const usage: Usage = { admin: ctx.supabaseAdmin, meter: new UsageMeter(), householdId: null };
     try {
+      const userId = ctx.userClaims?.id;
+      if (!userId) return error(401, "Bitte melde dich an.");
+      await ensureConsent(ctx.supabaseAdmin, userId, "claude");
       if (body.action === "suggest" && body.session_id) return await suggest(ctx.supabase, ctx.supabaseAdmin, body.session_id, usage);
       if (body.action === "expand" && body.candidate_id) return await expand(ctx.supabase, body.candidate_id, usage);
       return error(400, "Unbekannte Aktion.");
     } catch (e) {
       if (e instanceof BudgetExceeded) return budgetResponse(e);
+      if (e instanceof ConsentMissing) return consentResponse(e);
       console.error(body.action, "failed", e);
       if (e instanceof Anthropic.RateLimitError) {
         return error(503, "nomi ist gerade ausgelastet. Probier es in einer Minute noch mal.");

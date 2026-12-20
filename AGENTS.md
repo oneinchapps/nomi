@@ -174,7 +174,7 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - `AI_BUDGET_TOTAL_DAILY_USD`: alle Haushalte zusammen, Standard 10 $.
 - **Erfahrungswerte:** Eine nomi-Antwort kostet bei kleiner Sammlung etwa 2 Cent. Vorschlagsrunden (alle Rezepte mit Zutaten im Prompt), Ausarbeiten und Foto-Import sind teurer.
 - **Letzte Sicherung:** ein monatliches Ausgabenlimit in der Anthropic Console (Settings → Limits). Das setzt der Nutzer selbst.
-- **Neue Function mit Claude:** `ensureBudget` vor dem Aufruf, `meter` an `structured()` durchreichen, `saveUsage` im `finally`.
+- **Neue Function mit Claude:** `ensureConsent(admin, userId, "claude")` zuerst (siehe Zustimmung), dann `ensureBudget` vor dem Aufruf, `meter` an `structured()` durchreichen, `saveUsage` im `finally`.
 - **Sprachausgabe** (`speak`) zählt fürs selbe Tagesbudget: `saveSpend` mit Kosten nach Zeichen (`ELEVENLABS_USD_PER_1K_CHARS`, Standard 0,05 $), protokolliert als `speak`, Modell `elevenlabs:<modell>`, `input_tokens` = Zeichen.
 
 ## Funktionen der App
@@ -191,6 +191,19 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - **Live ändern:** Die Vorlage im Dashboard unter Authentication → Emails → Templates bei „Confirm signup“ und „Magic Link“ einfügen, Betreff „Dein nomi-Code“. Nicht per `config push`.
   - **Lokal prüfen:** Ändert sich `config.toml` oder die Vorlage, `supabase stop && supabase start` (ein Neustart des Auth-Containers liest sie nicht neu). Dann einen Code anfordern, die Mail aus Mailpit holen (`/api/v1/message/<id>`, Feld `HTML`) und mit `swift design/mail/render-mail.swift --einzeln mail.html mail.png` ansehen.
   - Einladungen per Code funktionieren auch ohne Mail.
+
+### Zustimmung (KI und Stimme)
+- Apple verlangt (5.1.2), dass nomi vor dem ersten Senden an Claude bzw. ElevenLabs ausdrücklich fragt. Umgesetzt ist Entwurf B aus `design/consent/zustimmung.png`: gefragt wird beim ersten Mal, genau dort.
+- **Speicher:** `ai_consents` (eine Zeile pro Person, `claude` und `voice` als `boolean`, null = noch nicht gefragt). Gilt pro Person und auf allen Geräten; die zweite Person wird selbst gefragt.
+- **Server:** `assistant`, `decide` und `import-recipe` rufen zuerst `ensureConsent(…, "claude")` auf, `speak` mit `"voice"` (`_shared/consent.ts`). Ohne Zustimmung antworten sie mit 428 und `{ error, consent }`.
+- **App:** `AIConsent.shared` (`Services/AIConsent.swift`) lädt die Zeile und fragt über den Haken `ask`:
+  - In der App setzt `ConsentPresenter` ihn: ein UIKit-Blatt (`ConsentPrompt`) auf dem obersten View-Controller, damit es auch über Sheets und dem Kochmodus erscheint. Runterwischen zählt als „Lieber nicht“.
+  - Die Teilen-Erweiterung zeigt `ConsentPrompt` direkt in ihrer Ansicht.
+  - `callFunction` verlangt die Zustimmung für die drei Claude-Functions; kommt trotzdem 428 (z. B. auf einem anderen Gerät widerrufen), fragt es neu und versucht es einmal wieder.
+  - `CloudVoice` fragt vor `speak`; ohne Zustimmung liest die Gerätestimme.
+- „Lieber nicht“ zur KI fragt beim nächsten Versuch wieder (sonst bliebe der Chat ohne Erklärung stumm), „iPhone-Stimme“ bleibt.
+- **Ändern:** in der Haushaltsübersicht unter „KI und Stimme“ (`AISettings`).
+- UI-Tests stimmen per `NOMI_AUTO_CONSENT=1` still zu (Standard in `UITestSupport`), die Zeile wird trotzdem geschrieben. `ConsentUITests` schaltet das ab.
 
 ### Konto löschen
 - In der Haushaltsübersicht gibt es „Konto löschen“ mit Sicherheitsabfrage. Apple verlangt das bei jeder App mit Kontoerstellung.
@@ -426,6 +439,8 @@ xcodebuild test -project Nomi.xcodeproj -scheme Nomi \
 | `NOMI_GALLERY` | Illustrations-Galerie statt App (`1`, `light`, `dark`) |
 | `NOMI_LOCAL_VOICE` | nur Gerätestimme, keine Anfragen an `speak` (Standard in `UITestSupport`) |
 | `NOMI_VOICE_TEST` | „Hey nomi“ ohne Mikrofon; Leuchtrand steht still, Sprechpause 3 s |
+| `NOMI_AUTO_CONSENT` | Zustimmung zu KI und Stimme ohne Blatt (Standard in `UITestSupport`) |
+| `NOMI_VOICE_SPEAK` | Kochmodus liest trotz `NOMI_VOICE_TEST` vor (für die Frage zur Stimme) |
 | `NOMI_VOICE_SCRIPT` | Sätze durch „\|“ getrennt; jeder Tipp auf Chefi „sagt“ den nächsten (siehe `CookingVoiceUITests`) |
 
 **Screenshots** aus einem Lauf holen und ansehen:

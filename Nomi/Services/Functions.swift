@@ -4,12 +4,16 @@ import Supabase
 /// Fehler aus einer Edge Function mit deren deutscher Meldung („Das Rezept ließ sich nicht auslesen.“).
 struct FunctionError: LocalizedError {
     let message: String
+    var status: Int?
     var errorDescription: String? { message }
 }
 
 private struct FunctionErrorBody: Decodable {
     let error: String
 }
+
+/// Functions, die Daten an Claude schicken – vorher braucht es die Zustimmung der Person (`AIConsent`)
+private let claudeFunctions: Set<String> = ["assistant", "decide", "import-recipe"]
 
 /// Ruft eine Edge Function auf und dekodiert die Antwort. Fehlermeldungen der Function werden durchgereicht.
 func callFunction<Response: Decodable>(
@@ -18,15 +22,33 @@ func callFunction<Response: Decodable>(
     timeout: TimeInterval = 90,
     fallbackMessage: String
 ) async throws -> Response {
+    let needsConsent = claudeFunctions.contains(name)
+    if needsConsent { try await AIConsent.shared.require(.claude) }
+    do {
+        return try await invokeFunction(name, body: body, timeout: timeout, fallbackMessage: fallbackMessage)
+    } catch let error as FunctionError where error.status == 428 && needsConsent {
+        // Die App dachte, es gibt eine Zustimmung, die Function sieht keine (z. B. auf einem anderen Gerät widerrufen)
+        AIConsent.shared.invalidate(.claude)
+        try await AIConsent.shared.require(.claude)
+        return try await invokeFunction(name, body: body, timeout: timeout, fallbackMessage: fallbackMessage)
+    }
+}
+
+private func invokeFunction<Response: Decodable>(
+    _ name: String,
+    body: some Encodable,
+    timeout: TimeInterval,
+    fallbackMessage: String
+) async throws -> Response {
     do {
         return try await supabase.functions.invoke(
             name,
             options: FunctionInvokeOptions(body: body, timeoutInterval: timeout),
             decoder: FunctionDecoding.decoder
         )
-    } catch let FunctionsError.httpError(_, data) {
+    } catch let FunctionsError.httpError(code, data) {
         let message = (try? JSONDecoder().decode(FunctionErrorBody.self, from: data))?.error
-        throw FunctionError(message: message ?? fallbackMessage)
+        throw FunctionError(message: message ?? fallbackMessage, status: code)
     }
 }
 
@@ -60,5 +82,6 @@ enum FunctionDecoding {
 
 /// Text für die Oberfläche – Function-Meldungen direkt, alles andere über userMessage(for:).
 func displayMessage(for error: Error) -> String {
-    (error as? FunctionError)?.message ?? userMessage(for: error)
+    if let declined = error as? AIConsent.Declined { return declined.errorDescription ?? "" }
+    return (error as? FunctionError)?.message ?? userMessage(for: error)
 }

@@ -63,6 +63,8 @@ struct HouseholdSheet: View {
                         }
                     }
 
+                    AISettings()
+
                     VStack(alignment: .leading, spacing: 8) {
                         Button("Abmelden", role: .destructive) {
                             Task {
@@ -130,6 +132,58 @@ extension HouseholdSheet {
             }
             isDeleting = false
         }
+    }
+}
+
+/// „KI und Stimme“: die eigene Zustimmung zu Claude und ElevenLabs ändern (gilt pro Person, auf allen Geräten).
+struct AISettings: View {
+    @State private var consent = AIConsent.shared
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MetaLabel("KI und Stimme")
+            VStack(spacing: 0) {
+                row(.claude, title: "KI-Antworten", detail: "Claude von Anthropic (USA)", id: "consent-toggle-claude")
+                Divider().overlay(Color.hairline).padding(.leading, 16)
+                row(.voice, title: "nomis Stimme", detail: "ElevenLabs (USA)", id: "consent-toggle-voice")
+            }
+            .background(Color.surface, in: .rect(cornerRadius: Metrics.cardRadius))
+            Text("Gilt nur für dich, auf allen Geräten. Ohne KI fragt nomi beim nächsten Mal wieder; ohne Stimme liest dein \(ConsentPrompt.deviceName) vor.")
+                .font(.captionSans)
+                .foregroundStyle(Color.inkMuted)
+            Link("Was genau gesendet wird", destination: ConsentPrompt.privacyURL)
+                .font(.captionSans)
+                .foregroundStyle(Color.brand)
+            InlineError(message: error)
+        }
+        .task { await consent.load(force: true) }
+    }
+
+    private func row(_ kind: AIConsent.Kind, title: String, detail: String, id: String) -> some View {
+        Toggle(isOn: Binding(
+            get: { consent.value(kind) == true },
+            set: { granted in
+                Task {
+                    do {
+                        try await consent.set(kind, granted)
+                        error = nil
+                    } catch {
+                        self.error = displayMessage(for: error)
+                    }
+                }
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.bodySansMedium).foregroundStyle(Color.ink)
+                Text(detail).font(.captionSans).foregroundStyle(Color.inkMuted)
+            }
+        }
+        .tint(Color.sage)
+        .disabled(!consent.isLoaded)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .accessibilityIdentifier(id)
     }
 }
 

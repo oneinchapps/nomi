@@ -15,6 +15,7 @@ import type { ExtractedRecipe } from "../_shared/recipe.ts";
 import { assertPublicURL, scrape, type ScrapedPage } from "./scrape.ts";
 import { ExtractionError, extractRecipe, extractRecipeFromPhotos, type PhotoMediaType } from "./extract.ts";
 import { BudgetExceeded, budgetResponse, ensureBudget, saveUsage, UsageMeter } from "../_shared/budget.ts";
+import { ConsentMissing, consentResponse, ensureConsent } from "../_shared/consent.ts";
 
 const BUCKET = "recipe-images";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -63,8 +64,10 @@ export default {
     const householdId: string = membership.household_id;
 
     try {
+      await ensureConsent(ctx.supabaseAdmin, userId, "claude");
       await ensureBudget(ctx.supabaseAdmin, householdId);
     } catch (e) {
+      if (e instanceof ConsentMissing) return consentResponse(e);
       if (e instanceof BudgetExceeded) return budgetResponse(e);
       throw e;
     }

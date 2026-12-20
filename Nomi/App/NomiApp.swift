@@ -4,6 +4,10 @@ import SwiftUI
 struct NomiApp: App {
     @State private var app = AppModel()
 
+    init() {
+        ConsentPresenter.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
