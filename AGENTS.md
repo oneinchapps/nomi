@@ -27,7 +27,7 @@ Die UI-Sprache ist Deutsch. Diese Datei ist die einzige Wissensquelle des Projek
 - **Geheimnisse:** Keine Schlüssel ins Repo.
   - Der Anthropic-Key liegt nur als Supabase-Function-Secret und lokal in `supabase/functions/.env` (gitignored).
   - In der App stehen nur öffentliche Publishable Keys.
-- **Signierung:** Nie mit dem Firmen-Team „Landeshauptstadt Stuttgart“ signieren. Es gilt das bezahlte persönliche Team „Gregor Zoller“ (`DEVELOPMENT_TEAM: KJ82G6H4H4`). Das frühere kostenlose Personal Team (`C4JPAJ4QQM`) wird nicht mehr genutzt.
+- **Signierung:** Nie mit dem Firmen-Team „Landeshauptstadt Stuttgart“ signieren. Es gilt das persönliche Team (Personal Team, `DEVELOPMENT_TEAM: C4JPAJ4QQM`). Das bezahlte Team „Gregor Zoller“ (`KJ82G6H4H4`) gibt es, `project.yml` nutzt es aber noch nicht.
   - Die App IDs `de.gregorzoller.nomi` und `de.gregorzoller.nomi.share` brauchen im Portal keine Capabilities. Die Keychain-Gruppe hängt am eigenen Team-Präfix und ist ohne Freischaltung erlaubt.
   - Mit dem Teamwechsel ändert sich das Präfix der Keychain-Gruppe. Gespeicherte Anmeldungen sind danach weg, man meldet sich einmal neu an. Eine mit dem alten Team installierte App vorher vom iPhone löschen.
 - **Bot-Schutz** fremder Websites nicht umgehen. Rezepte von gesperrten Seiten werden übersprungen, gemeldet wurde z. B. livingbbq.de.

@@ -14,7 +14,7 @@ Der Plan, um nomi zuerst per TestFlight zu testen und danach im App Store zu ver
 
 ## 2. Projekt vorbereiten für TestFlight (Claude)
 
-- [x] **Team umstellen:** `project.yml` nutzt das bezahlte Team `KJ82G6H4H4` statt des Personal Teams (`C4JPAJ4QQM`). Die App IDs (`de.gregorzoller.nomi`, `de.gregorzoller.nomi.share`) brauchen keine Capabilities.
+- [ ] **Team umstellen:** In `project.yml` das Personal Team (`C4JPAJ4QQM`) durch das bezahlte Team `KJ82G6H4H4` ersetzen (war schon einmal umgestellt, ist vorerst zurückgesetzt). Die App IDs (`de.gregorzoller.nomi`, `de.gregorzoller.nomi.share`) brauchen keine Capabilities.
 - [x] **Versionsablauf:** Version und Build-Nummer müssen bei jedem Upload steigen. Siehe „Hochladen“ weiter unten.
 - [x] **Datenschutz-Manifest** `PrivacyInfo.xcprivacy` für App und Teilen-Erweiterung: Gründe für genutzte Schnittstellen (z. B. UserDefaults) und Angaben zu erhobenen Daten.
 - [x] **Verschlüsselungsvermerk** (`ITSAppUsesNonExemptEncryption = NO`, nur HTTPS). Dann fragt App Store Connect nicht bei jedem Upload nach.

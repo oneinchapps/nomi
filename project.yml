@@ -13,8 +13,8 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    # Bezahltes Team „Gregor Zoller“ (Apple Developer Program) – TestFlight und App Store
-    DEVELOPMENT_TEAM: KJ82G6H4H4
+    # Personal Team (kostenloser Account) – Installation per Kabel, läuft 7 Tage
+    DEVELOPMENT_TEAM: C4JPAJ4QQM
 
 packages:
   Supabase:
