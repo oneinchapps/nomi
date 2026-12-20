@@ -151,13 +151,44 @@ enum ShoppingMerge {
         "ml": ("ml", 1), "l": ("ml", 1000), "cl": ("ml", 10),
     ]
 
+    /// So wird ein Name gespeichert (z. B. in `aisle_preferences.name_key`): klein, einfache Leerzeichen.
+    /// Zum Vergleichen gilt `same` – das erkennt auch andere Schreibweisen.
     static func key(_ name: String) -> String {
         name.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    /// Derselbe Artikel? „Zwiebeln“ und „Zwiebel, gewürfelt“ ja, „rote Zwiebel“ und „Zwiebel“ nein.
+    static func same(_ a: String, _ b: String) -> Bool {
+        IngredientIdentity.key(a) == IngredientIdentity.key(b)
     }
 
     private static func base(_ quantity: Double?, _ unit: String?) -> (Double?, String?) {
         guard let unit, let c = conversions[unit] else { return (quantity, unit) }
         return (quantity.map { $0 * c.factor }, c.base)
+    }
+
+    /// Menge eines Eintrags; „2 Knoblauchzehen“ ohne Einheit zählt in Zehen
+    private static func amount(of item: ShoppingItem) -> (Double?, String?) {
+        let (quantity, unit) = base(item.quantity, item.unit)
+        if unit == nil, quantity != nil, let implied = IngredientIdentity.impliedUnit(in: item.name) {
+            return (quantity, implied.unit)
+        }
+        return (quantity, unit)
+    }
+
+    /// Löffel lassen sich umrechnen: 1 EL = 3 TL
+    private static let spoons: [String: Double] = ["EL": 3, "TL": 1]
+
+    /// Zwei Mengen zusammenzählen, wenn die Einheiten zueinander passen; nil = passen nicht.
+    /// „Stück“ und keine Einheit sind dasselbe; EL und TL werden nur bei gemischten Löffeln umgerechnet.
+    static func sum(_ a: Double, _ unitA: String?, _ b: Double, _ unitB: String?) -> (Double, String?)? {
+        let countA = unitA == "Stück" ? nil : unitA
+        let countB = unitB == "Stück" ? nil : unitB
+        if countA == countB { return (a + b, unitA ?? unitB) }
+        if let unitA, let unitB, let factorA = spoons[unitA], let factorB = spoons[unitB] {
+            return (a * factorA + b * factorB, "TL")
+        }
+        return nil
     }
 
     static func merge(
@@ -174,17 +205,24 @@ enum ShoppingMerge {
         var insertedIds = Set<UUID>()
 
         for ingredient in ingredients {
-            let name = ingredient.name.trimmingCharacters(in: .whitespaces)
+            var name = ingredient.name.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { continue }
-            let (quantity, unit) = base(ingredient.quantity, ingredient.unit)
+            var (quantity, unit) = base(ingredient.quantity, ingredient.unit)
+            // „2 Knoblauchzehen“ → „2 Zehen Knoblauch“, damit es zu „1 Zehe Knoblauch“ passt
+            if unit == nil, quantity != nil, let implied = IngredientIdentity.impliedUnit(in: name) {
+                name = implied.name
+                unit = implied.unit
+            }
+            let identity = IngredientIdentity.key(name)
 
             // Passt, wenn Einheiten zusammenpassen oder eine Seite gar keine Menge hat („Salz“)
             let match = open.firstIndex { item in
-                let (existingQuantity, existingUnit) = base(item.quantity, item.unit)
-                return key(item.name) == key(name)
-                    && (existingUnit == unit || existingQuantity == nil || quantity == nil)
+                guard IngredientIdentity.key(item.name) == identity else { return false }
+                let (existingQuantity, existingUnit) = amount(of: item)
+                guard let existingQuantity, let quantity else { return true }
+                return sum(existingQuantity, existingUnit, quantity, unit) != nil
             }
-            if match == nil, let doneIndex = done.firstIndex(where: { key($0.name) == key(name) }) {
+            if match == nil, let doneIndex = done.firstIndex(where: { IngredientIdentity.key($0.name) == identity }) {
                 // Zurück aus „Erledigt“, mit der neu gebrauchten Menge
                 var item = done.remove(at: doneIndex)
                 item.checked = false
@@ -196,10 +234,14 @@ enum ShoppingMerge {
                 updatedIds.insert(item.id)
             } else if let index = match {
                 var item = open[index]
-                let (existingQuantity, _) = base(item.quantity, item.unit)
-                if let quantity, let existingQuantity {
-                    item.quantity = existingQuantity + quantity
-                    item.unit = unit
+                let (existingQuantity, existingUnit) = amount(of: item)
+                if let quantity, let existingQuantity, let total = sum(existingQuantity, existingUnit, quantity, unit) {
+                    item.quantity = total.0
+                    item.unit = total.1
+                    // Steckte die Einheit im Namen („Knoblauchzehen“), steht sie jetzt davor
+                    if let implied = IngredientIdentity.impliedUnit(in: item.name), implied.unit == total.1 {
+                        item.name = implied.name
+                    }
                 } else if let quantity {
                     item.quantity = quantity
                     item.unit = unit
@@ -368,11 +410,12 @@ struct AislePreference: Codable, Hashable, Sendable {
 
 extension ShoppingMerge {
     /// Eigene Abteilungen des Haushalts gehen vor Rezept, KI und Stichwort-Raten.
+    /// `preferences` ist nach `IngredientIdentity.key` geordnet, damit „Zwiebeln“ auch für „Zwiebel“ gilt.
     static func applyPreferences(_ preferences: [String: AislePreference], to ingredients: [Ingredient]) -> [Ingredient] {
         guard !preferences.isEmpty else { return ingredients }
         return ingredients.map { ingredient in
             var ingredient = ingredient
-            if let preference = preferences[key(ingredient.name)] { ingredient.aisle = preference.aisle }
+            if let preference = preferences[IngredientIdentity.key(ingredient.name)] { ingredient.aisle = preference.aisle }
             return ingredient
         }
     }
@@ -381,7 +424,7 @@ extension ShoppingMerge {
     static func applyCategories(_ preferences: [String: AislePreference], to inserts: [ShoppingItem]) -> [ShoppingItem] {
         inserts.map { item in
             var item = item
-            if let id = preferences[key(item.name)]?.categoryId { item.categoryId = id }
+            if let id = preferences[IngredientIdentity.key(item.name)]?.categoryId { item.categoryId = id }
             return item
         }
     }

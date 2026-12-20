@@ -159,7 +159,7 @@ struct MenuStateTests {
 
 struct AislePreferenceTests {
     @Test func householdAislesWinOverGuessing() {
-        let preferences = ["hafermilch": AislePreference(householdId: UUID(), nameKey: "hafermilch", aisle: .kuehlregal)]
+        let preferences = [IngredientIdentity.key("hafermilch"): AislePreference(householdId: UUID(), nameKey: "hafermilch", aisle: .kuehlregal)]
         let ingredients = ShoppingMerge.applyPreferences(preferences, to: [Ingredient(name: "Hafermilch ", quantity: 1, unit: "l"), Ingredient(name: "Brot")])
         #expect(ingredients[0].aisle == .kuehlregal)
         #expect(ingredients[1].aisle == nil)

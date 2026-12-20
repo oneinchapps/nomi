@@ -73,7 +73,8 @@ struct ShoppingCategoriesTests {
 
     @Test func rememberedOwnCategoryAppliesToNewItems() {
         let bio = UUID()
-        let preferences = ["eier": AislePreference(householdId: household, nameKey: "eier", aisle: .kuehlregal, categoryId: bio)]
+        // Geordnet wie im ShoppingStore: nach IngredientIdentity.key
+        let preferences = [IngredientIdentity.key("eier"): AislePreference(householdId: household, nameKey: "eier", aisle: .kuehlregal, categoryId: bio)]
         let inserts = ShoppingMerge.applyCategories(preferences, to: [item("Eier", .kuehlregal), item("Brot", .backwaren)])
         #expect(inserts[0].categoryId == bio)
         #expect(inserts[1].categoryId == nil)

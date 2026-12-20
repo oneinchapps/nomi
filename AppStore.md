@@ -6,7 +6,7 @@ Der Plan, um nomi zuerst per TestFlight zu testen und danach im App Store zu ver
 
 ## 1. Apple Developer Program (Gregor)
 
-- [ ] **Mitglied werden** unter developer.apple.com/programs: 99 € pro Jahr, Freischaltung meist in ein bis zwei Tagen.
+- [x] **Mitglied werden** (erledigt als Privatperson, Team „Gregor Zoller“, `KJ82G6H4H4`) unter developer.apple.com/programs: 99 € pro Jahr, Freischaltung meist in ein bis zwei Tagen.
   - **Als Privatperson:** Im Store steht dann der eigene Name als Anbieter.
   - **Als Firma** (z. B. oneinchapps): Dafür braucht es eine D-U-N-S-Nummer, was ein paar Tage bis Wochen dauern kann. Im Store steht dann der Firmenname.
 - [ ] **App in App Store Connect anlegen:** Bundle-ID `de.gregorzoller.nomi`, Primärsprache Deutsch, Kategorie „Essen und Trinken“.
@@ -14,7 +14,7 @@ Der Plan, um nomi zuerst per TestFlight zu testen und danach im App Store zu ver
 
 ## 2. Projekt vorbereiten für TestFlight (Claude)
 
-- [ ] **Team umstellen:** In `project.yml` das Personal Team (`C4JPAJ4QQM`) durch das bezahlte Team ersetzen. Bundle-IDs (`de.gregorzoller.nomi`, `de.gregorzoller.nomi.share`) und die Keychain-Gruppe registriert Xcode dann automatisch.
+- [x] **Team umstellen:** `project.yml` nutzt das bezahlte Team `KJ82G6H4H4` statt des Personal Teams (`C4JPAJ4QQM`). Die App IDs (`de.gregorzoller.nomi`, `de.gregorzoller.nomi.share`) brauchen keine Capabilities.
 - [x] **Versionsablauf:** Version und Build-Nummer müssen bei jedem Upload steigen. Siehe „Hochladen“ weiter unten.
 - [x] **Datenschutz-Manifest** `PrivacyInfo.xcprivacy` für App und Teilen-Erweiterung: Gründe für genutzte Schnittstellen (z. B. UserDefaults) und Angaben zu erhobenen Daten.
 - [x] **Verschlüsselungsvermerk** (`ITSAppUsesNonExemptEncryption = NO`, nur HTTPS). Dann fragt App Store Connect nicht bei jedem Upload nach.

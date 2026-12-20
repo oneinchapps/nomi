@@ -27,7 +27,9 @@ Die UI-Sprache ist Deutsch. Diese Datei ist die einzige Wissensquelle des Projek
 - **Geheimnisse:** Keine Schlüssel ins Repo.
   - Der Anthropic-Key liegt nur als Supabase-Function-Secret und lokal in `supabase/functions/.env` (gitignored).
   - In der App stehen nur öffentliche Publishable Keys.
-- **Signierung:** Nie mit dem Firmen-Team „Landeshauptstadt Stuttgart“ signieren. Es gilt das persönliche Team (Personal Team, `DEVELOPMENT_TEAM: C4JPAJ4QQM`).
+- **Signierung:** Nie mit dem Firmen-Team „Landeshauptstadt Stuttgart“ signieren. Es gilt das bezahlte persönliche Team „Gregor Zoller“ (`DEVELOPMENT_TEAM: KJ82G6H4H4`). Das frühere kostenlose Personal Team (`C4JPAJ4QQM`) wird nicht mehr genutzt.
+  - Die App IDs `de.gregorzoller.nomi` und `de.gregorzoller.nomi.share` brauchen im Portal keine Capabilities. Die Keychain-Gruppe hängt am eigenen Team-Präfix und ist ohne Freischaltung erlaubt.
+  - Mit dem Teamwechsel ändert sich das Präfix der Keychain-Gruppe. Gespeicherte Anmeldungen sind danach weg, man meldet sich einmal neu an. Eine mit dem alten Team installierte App vorher vom iPhone löschen.
 - **Bot-Schutz** fremder Websites nicht umgehen. Rezepte von gesperrten Seiten werden übersprungen, gemeldet wurde z. B. livingbbq.de.
 
 ## Name
@@ -75,9 +77,8 @@ xcodebuild -project Nomi.xcodeproj -scheme Nomi \
 ```
 
 **Echtes iPhone:**
-- Anschließen per Kabel, in Xcode „Personal Team“ wählen, dann ⌘R. Auf dem Gerät müssen der Entwicklermodus aktiv und der Entwickler vertraut sein.
-- Profile des kostenlosen Teams laufen nach 7 Tagen ab, danach erneut ⌘R.
-- Die zweite Person bekommt die App nur, wenn ihr iPhone einmal am selben Mac hängt.
+- Anschließen per Kabel, in Xcode das Team „Gregor Zoller“ wählen, dann ⌘R. Auf dem Gerät muss der Entwicklermodus aktiv sein.
+- Entwicklungsprofile des bezahlten Teams gelten ein Jahr. Die zweite Person bekommt die App am einfachsten über TestFlight (siehe `AppStore.md`).
 
 **Debugger-Halt:** Hält Xcode beim Start in `dyld`lldb_image_notifier`, ist das der Debugger, kein Absturz. Mit „Continue“ (⌃⌘Y) geht es weiter, oder man startet die App direkt vom Homescreen. Ohne Debugger starten:
 
@@ -281,6 +282,8 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
 - **Einkauf:**
   - Toolbar: Zahnrad für die Einstellungen fürs Einkaufen, links vom Profil.
   - Die Liste wird aus Rezepten gefüllt und zusammengeführt (`ShoppingMerge`, Einheiten vergleichbar gemacht), nach Abteilung sortiert und live gemeinsam abgehakt.
+  - **Gleicher Artikel, andere Schreibweise** (`Models/IngredientIdentity.swift`, getestet): Verglichen wird über `IngredientIdentity.key` – Wortstämme (Mehrzahl, Umlaut-Mehrzahl per Tabelle), ohne Füllwörter wie „frisch“, „gehackt“, „(Type 405)“, ohne fremde Akzente, Wörter sortiert und zusammengeschrieben, dazu ein paar Synonyme (Karotte = Möhre, Porree = Lauch, Schlagsahne = Sahne). Unterscheidende Zusätze bleiben („rote Zwiebel“ ≠ „Zwiebel“). „Stück“ und keine Einheit gelten gleich, EL und TL werden nur bei gemischten Löffeln in TL umgerechnet (`ShoppingMerge.sum`). „2 Knoblauchzehen“ wird zu „2 Zehen Knoblauch“ (`impliedUnit`). Der Name auf der Liste bleibt beim Zusammenzählen, wie er war.
+    - Gespeichert wird in `aisle_preferences.name_key` weiter `ShoppingMerge.key` (klein, lesbar); der Store ordnet die Zuordnungen beim Laden nach `IngredientIdentity.key` und löscht beim Ändern und Vergessen auch alte Zeilen anderer Schreibweisen.
   - Jeder Artikel steht nur einmal auf der Liste: Kommt etwas dazu, das schon unter „Erledigt“ liegt, öffnet `ShoppingMerge.merge` diesen Eintrag wieder, mit der neuen Menge (die alte war schon gekauft). Ein offener Eintrag geht dabei vor; „Rückgängig“ legt ihn zurück zu „Erledigt“.
   - Wiederkehrende Einträge stehen in `staple_items`.
   - **Reihenfolge** überall über `ShoppingItem.listOrder`: älteste zuerst, bei gleichem `created_at` alphabetisch. Ein Rezept kommt in einem Rutsch und damit mit identischem `created_at`; Postgres liefert solche Gleichstände zufällig, und jedes Abhaken (Update) verschiebt die Zeile – ohne zweites Kriterium sortierte sich die Liste beim Abhaken um.

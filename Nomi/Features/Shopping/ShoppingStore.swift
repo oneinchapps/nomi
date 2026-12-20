@@ -10,8 +10,11 @@ final class ShoppingStore {
 
     private(set) var items: [ShoppingItem] = []
     private(set) var staples: [StapleItem] = []
-    /// Per Ziehen festgelegte Abteilungen, nach `ShoppingMerge.key`
+    /// Per Ziehen festgelegte Abteilungen, nach `IngredientIdentity.key` – „Zwiebeln“ gilt auch für „Zwiebel“
     private(set) var aislePreferences: [String: AislePreference] = [:]
+    /// Gespeicherte `name_key`s je Schlüssel: Aus der Zeit vor `IngredientIdentity` kann es für einen Artikel
+    /// mehrere Zeilen geben („zwiebel“, „zwiebeln“). Beim Ändern und Vergessen fallen alle weg.
+    private var preferenceRows: [String: Set<String>] = [:]
     /// Umbenannte und eigene Kategorien
     private(set) var categories = CategoryCatalog()
     /// Supermärkte mit eigener Reihenfolge
@@ -69,7 +72,7 @@ final class ShoppingStore {
     }
 
     func isOnList(_ staple: StapleItem) -> Bool {
-        openItems.contains { ShoppingMerge.key($0.name) == ShoppingMerge.key(staple.name) }
+        openItems.contains { ShoppingMerge.same($0.name, staple.name) }
     }
 
     // MARK: - Laden
@@ -118,7 +121,8 @@ final class ShoppingStore {
             self.staples = loadedStaples
             // Ohne die Zusätze geht die Liste trotzdem – dann gelten Raten und Standard-Reihenfolge
             if let preferences = await preferences {
-                aislePreferences = Dictionary(preferences.map { ($0.nameKey, $0) }) { _, last in last }
+                aislePreferences = Dictionary(preferences.map { (IngredientIdentity.key($0.nameKey), $0) }) { _, last in last }
+                preferenceRows = Dictionary(grouping: preferences.map(\.nameKey), by: IngredientIdentity.key).mapValues(Set.init)
             }
             if let categoryRecords = await categoryRecords {
                 categories = CategoryCatalog(records: categoryRecords)
@@ -228,14 +232,15 @@ final class ShoppingStore {
     func assign(name: String, to target: CategoryKey, aisleHint: Aisle? = nil) async {
         let key = ShoppingMerge.key(name)
         guard !key.isEmpty else { return }
+        let identity = IngredientIdentity.key(name)
         // Auch eigene Kategorien brauchen eine feste Abteilung als Rückfall, falls sie gelöscht werden
         let aisle: Aisle = switch target {
         case .aisle(let aisle): aisle
-        case .custom: aislePreferences[key]?.aisle ?? aisleHint ?? Aisle.guess(for: name)
+        case .custom: aislePreferences[identity]?.aisle ?? aisleHint ?? Aisle.guess(for: name)
         }
         let categoryId: UUID? = if case .custom(let id) = target { id } else { nil }
         let moved = items
-            .filter { !$0.checked && ShoppingMerge.key($0.name) == key && $0.categoryKey != target }
+            .filter { !$0.checked && IngredientIdentity.key($0.name) == identity && $0.categoryKey != target }
             .map { old in
                 var changed = old
                 changed.aisle = aisle
@@ -244,8 +249,17 @@ final class ShoppingStore {
             }
         apply(moved)
         let preference = AislePreference(householdId: householdId, nameKey: key, aisle: aisle, categoryId: categoryId)
-        aislePreferences[key] = preference
+        aislePreferences[identity] = preference
+        // Andere Schreibweisen desselben Artikels würden beim nächsten Laden sonst mitreden
+        let outdated = Array(preferenceRows[identity, default: []].subtracting([key]))
+        preferenceRows[identity] = [key]
         await write {
+            if !outdated.isEmpty {
+                try await supabase.from("aisle_preferences").delete()
+                    .eq("household_id", value: householdId)
+                    .in("name_key", values: outdated)
+                    .execute()
+            }
             if !moved.isEmpty {
                 try await supabase.from("shopping_items")
                     .update(CategoryUpdate(aisle: aisle, categoryId: categoryId))
@@ -258,11 +272,13 @@ final class ShoppingStore {
 
     /// Vergisst eine Zuordnung; Einträge auf der Liste bleiben, wo sie sind.
     func forget(nameKey: String) async {
-        aislePreferences[nameKey] = nil
+        let identity = IngredientIdentity.key(nameKey)
+        aislePreferences[identity] = nil
+        let rows = Array(preferenceRows.removeValue(forKey: identity) ?? []) + [nameKey]
         await write {
             try await supabase.from("aisle_preferences").delete()
                 .eq("household_id", value: householdId)
-                .eq("name_key", value: nameKey)
+                .in("name_key", values: Array(Set(rows)))
                 .execute()
         }
     }

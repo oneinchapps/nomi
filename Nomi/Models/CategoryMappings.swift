@@ -19,7 +19,8 @@ enum CategoryMappings {
     /// Gespeichert ist nur der kleingeschriebene Name. Steht der Artikel irgendwo in Originalschreibweise
     /// (Liste, Standardartikel, Rezepte), nehmen wir die, sonst Wortanfänge groß.
     static func displayName(for nameKey: String, knownNames: [String]) -> String {
-        if let known = knownNames.first(where: { ShoppingMerge.key($0) == nameKey }) {
+        if let known = knownNames.first(where: { ShoppingMerge.key($0) == nameKey })
+            ?? knownNames.first(where: { ShoppingMerge.same($0, nameKey) }) {
             return known.trimmingCharacters(in: .whitespaces)
         }
         return nameKey.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
