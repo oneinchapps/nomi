@@ -398,8 +398,8 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
 - Chefi trägt überall die Mütze, nur im App-Icon nicht.
 
 **Splash:**
-- `SplashView` spielt bei jedem Start etwa 2,5 s: hereinhüpfen, Löffel heben und zwinkern, winken, Wortmarke erscheint.
-- Das gilt auch nach mindestens 10 s im Hintergrund. Ist die App noch nicht fertig, rührt Chefi weiter.
+- `SplashView` spielt beim Start der App etwa 2,5 s: hereinhüpfen, Löffel heben und zwinkern, winken, Wortmarke erscheint. Ist die App noch nicht fertig, rührt Chefi weiter.
+- Aus dem Hintergrund geht es ohne Splash direkt weiter (so gewünscht). Nur wenn iOS die App inzwischen beendet hat, ist es ein neuer Start mit Splash.
 - Der statische Startbildschirm ist die Farbe `LaunchBackground`. In Simulator-Videos wirkt er knalliger; das liegt an der Aufnahme.
 
 **Wortmarke:**
