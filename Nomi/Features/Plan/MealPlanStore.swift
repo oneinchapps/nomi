@@ -16,6 +16,10 @@ final class MealPlanStore {
         didSet { Task { await load() } }
     }
 
+    /// Beginn des heutigen Tages. Views lesen das statt `.now`, damit Heute und Woche am neuen Tag neu zeichnen –
+    /// das iPad in der Küche bleibt tagelang offen. Aktualisiert per `refreshDay`.
+    private(set) var today = PlanCalendar.calendar.startOfDay(for: .now)
+
     init(householdId: UUID) {
         self.householdId = householdId
     }
@@ -40,8 +44,22 @@ final class MealPlanStore {
         return entries.filter { keys.contains($0.day) }
     }
 
+    /// Um Mitternacht, bei Zeitumstellung und beim Zurückkehren in die App: neuer Tag, ggf. aktuelle Woche, neu laden
+    func refreshDay(now: Date = .now, awayFor: TimeInterval? = nil) {
+        let newToday = PlanCalendar.calendar.startOfDay(for: now)
+        let week = PlanCalendar.weekToShow(shown: weekStart, previousToday: today, today: newToday, awayFor: awayFor)
+        let dayChanged = newToday != today
+        today = newToday
+        if week != weekStart {
+            weekStart = week   // lädt selbst
+        } else if dayChanged || awayFor != nil {
+            // Heute liegt evtl. außerhalb des Geladenen; nach einer Pause kann Live-Sync etwas verpasst haben
+            Task { await load() }
+        }
+    }
+
     func load() async {
-        let today = PlanCalendar.key(for: .now)
+        let today = PlanCalendar.key(for: today)
         let from = min(PlanCalendar.key(for: weekStart), today)
         let to = max(PlanCalendar.key(for: days.last!), today)
         do {

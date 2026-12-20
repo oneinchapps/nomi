@@ -68,8 +68,23 @@ final class IPadLayoutTests: NomiUITestCase {
         let pick = app.collectionViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Shakshuka")).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 5))
         pick.tap()
-        XCTAssertTrue(app.buttons["plan-Shakshuka"].waitForExistence(timeout: 5))
+        let entry = app.buttons["plan-Shakshuka"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
         screen("93-ipad-week")
+
+        // Halten und in die Freitag-Spalte ziehen – das Wischen zwischen Wochen darf dabei nicht blättern
+        let friday = app.buttons["Gericht für Freitag planen"]
+        entry.press(forDuration: 0.8, thenDragTo: friday, withVelocity: .slow, thenHoldForDuration: 0.5)
+        let moved = NSPredicate { _, _ in abs(entry.frame.midX - friday.frame.midX) < 40 }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: moved, evaluatedWith: entry)], timeout: 5), .completed, "Eintrag nicht in die Freitag-Spalte gezogen")
+        XCTAssertTrue(app.staticTexts["Diese Woche"].exists, "Beim Ziehen wurde die Woche gewechselt")
+
+        // Wischen blättert auch im Board
+        swipeWeek(app, toNext: true)
+        XCTAssertTrue(app.staticTexts["Nächste Woche"].waitForExistence(timeout: 3), "Wischen blättert im Board nicht")
+        screen("93b-ipad-week-swiped")
+        swipeWeek(app, toNext: false)
+        XCTAssertTrue(app.staticTexts["Diese Woche"].waitForExistence(timeout: 3))
 
         // Einkauf in drei Spalten
         app.tab("Einkauf").tap()

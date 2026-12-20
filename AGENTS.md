@@ -273,6 +273,7 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - Leere Plätze zeigen „Noch nichts geplant“ mit „Vorschläge“ und „Rezept“.
   - Weitere Gänge kommen per „+ Gang“ dazu. Jedes Gericht hat „Jetzt kochen“.
 - **Daten:** `meal_plan_entries.meal` (`fruehstueck`/`mittag`/`abend`) und `position` (Gang-Reihenfolge). `MealPlanStore` lädt immer auch heute.
+- **Neuer Tag:** Das Küchen-iPad bleibt tagelang offen. „Heute“ ist darum `MealPlanStore.today`, nicht `.now`: `refreshDay` setzt es um Mitternacht (`NSCalendarDayChanged`), bei Zeitumstellung und beim Zurückkehren in die App (`MainTabView`) und lädt neu. Views lesen `plan.today`, damit sie neu zeichnen. Welche Woche dann gilt, entscheidet `PlanCalendar.weekToShow` (getestet): War die bisher aktuelle Woche zu sehen oder war man mindestens 10 Minuten weg, kommt die jetzt aktuelle; sonst bleibt die gewählte.
 - **Vorschläge:** Sie öffnen `DecideSheet` für eine Mahlzeit, mit Wunsch-Chips, Kartenstapel und Match. Eine Runde (`decide_sessions.meal`) gehört zu einer Mahlzeit; pro Haushalt läuft immer nur eine Runde.
 - **Entscheiden:**
   - Ein **Match** entsteht per Trigger `check_match`, sobald alle Mitglieder dieselbe Karte mögen. Menüs gelten als entschieden, wenn jeder Gang eine solche Karte hat.
@@ -296,6 +297,7 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - Toolbar: Zahnrad für die Einstellungen fürs Einkaufen, links vom Profil.
   - Die Liste wird aus Rezepten gefüllt und zusammengeführt (`ShoppingMerge`, Einheiten vergleichbar gemacht), nach Abteilung sortiert und live gemeinsam abgehakt.
   - **Gleicher Artikel, andere Schreibweise** (`Models/IngredientIdentity.swift`, getestet): Verglichen wird über `IngredientIdentity.key` – Wortstämme (Mehrzahl, Umlaut-Mehrzahl per Tabelle), ohne Füllwörter wie „frisch“, „gehackt“, „(Type 405)“, ohne fremde Akzente, Wörter sortiert und zusammengeschrieben, dazu ein paar Synonyme (Karotte = Möhre, Porree = Lauch, Schlagsahne = Sahne). Unterscheidende Zusätze bleiben („rote Zwiebel“ ≠ „Zwiebel“). „Stück“ und keine Einheit gelten gleich, EL und TL werden nur bei gemischten Löffeln in TL umgerechnet (`ShoppingMerge.sum`). „2 Knoblauchzehen“ wird zu „2 Zehen Knoblauch“ (`impliedUnit`). Der Name auf der Liste bleibt beim Zusammenzählen, wie er war.
+    - **Einzelpositionen:** `shopping_items.parts` (JSON) hält jede Position so, wie sie aus Rezept oder Eingabe kam (vor dem Umrechnen). Ab zwei Positionen steht sie klein und grau unter dem Namen (`ShoppingItem.partsText`): „500 g + 200 g“, oder mit Namen, sobald einer abweicht („2 Knoblauchzehen + 1 Zehe Knoblauch“). Aus „Erledigt“ zurück beginnt neu. `parts` wird immer mitgeschickt (auch null), damit „Rückgängig“ es zurücksetzt – darum muss die Spalte live sein, bevor eine App-Version sie schreibt.
     - Gespeichert wird in `aisle_preferences.name_key` weiter `ShoppingMerge.key` (klein, lesbar); der Store ordnet die Zuordnungen beim Laden nach `IngredientIdentity.key` und löscht beim Ändern und Vergessen auch alte Zeilen anderer Schreibweisen.
   - Jeder Artikel steht nur einmal auf der Liste: Kommt etwas dazu, das schon unter „Erledigt“ liegt, öffnet `ShoppingMerge.merge` diesen Eintrag wieder, mit der neuen Menge (die alte war schon gekauft). Ein offener Eintrag geht dabei vor; „Rückgängig“ legt ihn zurück zu „Erledigt“.
   - Wiederkehrende Einträge stehen in `staple_items`.
@@ -330,6 +332,7 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - Die Pfeile stehen neben der Kalenderwoche, die Headline hat die volle Breite.
   - Tage als Datumsspalte (Entwurf `design/week/`): links Wochentag und Tageszahl, heute im Himbeer-Kreis, rechts die Gerichte.
   - Einträge zeigen die Mahlzeit, die Rezeptauswahl lässt die Mahlzeit wählen.
+  - **Wischen** nach links oder rechts blättert die Woche (`horizontalSwipe` in `DesignSystem/HorizontalSwipe.swift`): Die Tage folgen dem Finger, die neue Woche schiebt sich von der Seite herein, wie bei den Pfeilen. Ein `DragGesture` in der ScrollView blockiert das Scrollen, und eine Geste am Eltern-View sieht Wischer über Knöpfen nicht – darum ein UIKit-Pan direkt an der ScrollView, der nur bei waagerechter Bewegung kurz nach dem Aufsetzen startet (Halten und Ziehen bleibt frei). Im UI-Test `swipeWeek` statt `swipeLeft`; XCUITests `swipeLeft` ist zu abrupt und startet den Pan nicht.
   - Einträge lassen sich halten und auf einen anderen Tag ziehen (`.draggable`/`.dropDestination`, hier in einer `ScrollView` problemlos). Sie behalten die Mahlzeit und kommen als letzter Gang ans Ende (`MealPlanEntry.moved`). Die Mahlzeit wechselt man im „…“-Menü.
   - „Zutaten der Woche einkaufen“ füllt die Einkaufsliste.
 

@@ -24,7 +24,7 @@ struct TodayView: View {
     }
 
     private var meals: [Meal] {
-        let breakfast = showsBreakfast || !plan.entries(on: .now, meal: .fruehstueck).isEmpty
+        let breakfast = showsBreakfast || !plan.entries(on: plan.today, meal: .fruehstueck).isEmpty
         return breakfast ? Meal.allCases : [.mittag, .abend]
     }
 
@@ -65,12 +65,12 @@ struct TodayView: View {
             decide.memberCount = max(1, count)
         }
         // Ist der zusätzliche Gang eingetragen, verschwindet sein Platzhalter
-        .onChange(of: plan.entries(on: .now).count) { extraSlot = [] }
+        .onChange(of: plan.entries(on: plan.today).count) { extraSlot = [] }
         .sheet(item: $navigation.decideMeal) { meal in
             DecideSheet(meal: meal)
         }
         .sheet(item: $picking) { meal in
-            RecipePickerSheet(day: .now, meal: meal)
+            RecipePickerSheet(day: plan.today, meal: meal)
         }
         .fullScreenCover(item: $cooking) { selection in
             CookingModeView(recipe: selection.recipe, servings: selection.servings)
@@ -80,7 +80,7 @@ struct TodayView: View {
 
     private var header: some View {
         BrandHeader(bottomPadding: 22, contentWidth: Metrics.readableWidth) {
-            MetaLabel(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))), font: .eyebrow, tracking: 2.4)
+            MetaLabel(plan.today.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_DE"))), font: .eyebrow, tracking: 2.4)
             DisplayHeadline(lines: ["Was gibt es heute?"])
         }
     }
@@ -88,7 +88,7 @@ struct TodayView: View {
     // MARK: - Mahlzeiten
 
     private func mealSection(_ meal: Meal) -> some View {
-        let entries = plan.entries(on: .now, meal: meal)
+        let entries = plan.entries(on: plan.today, meal: meal)
         let running = decide.isRunning(for: meal)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {

@@ -80,6 +80,49 @@ struct FuzzyShoppingMergeTests {
         #expect(result.updates.map(\.quantity) == [3, 5, 2])
     }
 
+    /// Unter dem Eintrag steht, wie die Positionen waren – in der Schreibweise aus dem Rezept
+    @Test func remembersPartsWhenAddingUp() {
+        let first = ShoppingMerge.merge([Ingredient(name: "Knoblauchzehen", quantity: 2)], recipeId: nil, into: [], householdId: household)
+        let garlic = first.inserts[0]
+        #expect(garlic.partsText == nil)
+        let second = ShoppingMerge.merge([Ingredient(name: "Knoblauch", quantity: 1, unit: "Zehe")], recipeId: nil, into: [garlic], householdId: household)
+        let merged = second.updates[0]
+        #expect(merged.quantity == 3)
+        #expect(merged.partsText?.replacingOccurrences(of: "\u{00A0}", with: " ") == "2 Knoblauchzehen + 1 Zehe Knoblauch")
+        // Ein drittes Rezept hängt an
+        let third = ShoppingMerge.merge([Ingredient(name: "Knoblauch", quantity: 0.5, unit: "Zehe")], recipeId: nil, into: [merged], householdId: household)
+        #expect(third.updates[0].parts?.count == 3)
+    }
+
+    @Test func partsShowAmountsOnlyWhenNamesMatch() {
+        let flour = ShoppingItem(householdId: household, name: "Mehl", quantity: 700, unit: "g", parts: [
+            ShoppingPart(name: "Mehl", quantity: 0.5, unit: "kg"),
+            ShoppingPart(name: "mehl", quantity: 200, unit: "g"),
+        ])
+        #expect(flour.partsText?.replacingOccurrences(of: "\u{00A0}", with: " ") == "500 g + 200 g")
+        let salt = ShoppingItem(householdId: household, name: "Salz", quantity: 1, unit: "TL", parts: [
+            ShoppingPart(name: "Salz"), ShoppingPart(name: "Meersalz", quantity: 1, unit: "TL"),
+        ])
+        #expect(salt.partsText?.replacingOccurrences(of: "\u{00A0}", with: " ") == "Salz + 1 TL Meersalz")
+    }
+
+    /// Alte Einträge ohne Positionen: ihr bisheriger Stand wird die erste
+    @Test func oldItemsWithoutPartsStartWithTheirAmount() {
+        let result = ShoppingMerge.merge([Ingredient(name: "Zwiebel", quantity: 1)], recipeId: nil, into: [item("Zwiebeln", 2)], householdId: household)
+        #expect(result.updates[0].partsText?.replacingOccurrences(of: "\u{00A0}", with: " ") == "2 Zwiebeln + 1 Zwiebel")
+    }
+
+    /// Aus „Erledigt“ zurück: Das Gekaufte zählt nicht mehr, nur die neue Position
+    @Test func reopenedItemStartsFreshParts() {
+        var done = ShoppingItem(householdId: household, name: "Milch", quantity: 2, unit: "l", checked: true, parts: [
+            ShoppingPart(name: "Milch", quantity: 1, unit: "l"), ShoppingPart(name: "Milch", quantity: 1, unit: "l"),
+        ])
+        done.checked = true
+        let result = ShoppingMerge.merge([Ingredient(name: "Milch", quantity: 0.5, unit: "l")], recipeId: nil, into: [done], householdId: household)
+        #expect(result.updates[0].parts?.count == 1)
+        #expect(result.updates[0].partsText == nil)
+    }
+
     @Test func pieceAndNoUnitAreTheSame() {
         let result = ShoppingMerge.merge([Ingredient(name: "Zitronen", quantity: 1, unit: "Stück")], recipeId: nil, into: [item("Zitrone", 2)], householdId: household)
         #expect(result.updates.first?.quantity == 3)

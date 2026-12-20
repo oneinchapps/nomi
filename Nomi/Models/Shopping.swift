@@ -13,6 +13,9 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
     /// Eigene Kategorie des Haushalts, geht vor `aisle`
     var categoryId: UUID?
     var createdAt: Date?
+    /// Positionen, wie sie aus Rezepten oder der Eingabe kamen – ab zwei wurde zusammengezählt.
+    /// nil bei Einträgen aus der Zeit davor
+    var parts: [ShoppingPart]?
 
     init(
         id: UUID = UUID(),
@@ -25,7 +28,8 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
         checkedBy: UUID? = nil,
         recipeId: UUID? = nil,
         categoryId: UUID? = nil,
-        createdAt: Date? = nil
+        createdAt: Date? = nil,
+        parts: [ShoppingPart]? = nil
     ) {
         self.id = id
         self.householdId = householdId
@@ -38,14 +42,31 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
         self.recipeId = recipeId
         self.categoryId = categoryId
         self.createdAt = createdAt
+        self.parts = parts
     }
 
     var amountText: String {
         QuantityFormatter.amount(quantity, unit: unit)
     }
 
+    /// „2 Knoblauchzehen + 1 Zehe Knoblauch“, „200 g + 300 g“ – nur, wenn mehrere Positionen zusammengezählt wurden.
+    /// Heißen alle Positionen wie der Eintrag, reichen die Mengen; sonst stehen überall die Namen dabei.
+    var partsText: String? {
+        guard let parts, parts.count > 1 else { return nil }
+        let allSameName = parts.allSatisfy {
+            $0.quantity != nil && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+        return parts.map { part in
+            let amount = QuantityFormatter.amount(part.quantity, unit: part.unit)
+            let text = allSameName ? amount : [amount, part.name].filter { !$0.isEmpty }.joined(separator: " ")
+            // Umbrochen wird nur zwischen den Positionen, nicht mitten in „1 Zehe Knoblauch“
+            return text.replacingOccurrences(of: " ", with: "\u{00A0}")
+        }
+        .joined(separator: " + ")
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, name, quantity, unit, aisle, checked
+        case id, name, quantity, unit, aisle, checked, parts
         case householdId = "household_id"
         case checkedBy = "checked_by"
         case recipeId = "recipe_id"
@@ -67,7 +88,16 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
         try c.encode(recipeId, forKey: .recipeId)
         // Nur wenn gesetzt: Beim Zusammenführen bleibt die Kategorie so unangetastet
         try c.encodeIfPresent(categoryId, forKey: .categoryId)
+        // Immer, auch null: „Rückgängig“ setzt so auch die Positionen zurück
+        try c.encode(parts, forKey: .parts)
     }
+}
+
+/// Eine Position vor dem Zusammenzählen, so wie sie aus Rezept oder Eingabe kam
+struct ShoppingPart: Codable, Hashable, Sendable {
+    var name: String
+    var quantity: Double?
+    var unit: String?
 }
 
 extension ShoppingItem {
@@ -207,6 +237,8 @@ enum ShoppingMerge {
         for ingredient in ingredients {
             var name = ingredient.name.trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty else { continue }
+            // So, wie es im Rezept bzw. in der Eingabe stand – für die Einzelpositionen unter dem Eintrag
+            let part = ShoppingPart(name: name, quantity: ingredient.quantity, unit: ingredient.unit)
             var (quantity, unit) = base(ingredient.quantity, ingredient.unit)
             // „2 Knoblauchzehen“ → „2 Zehen Knoblauch“, damit es zu „1 Zehe Knoblauch“ passt
             if unit == nil, quantity != nil, let implied = IngredientIdentity.impliedUnit(in: name) {
@@ -230,12 +262,17 @@ enum ShoppingMerge {
                 item.quantity = quantity
                 item.unit = unit
                 item.recipeId = recipeId
+                item.parts = [part]
                 open.append(item)
                 updatedIds.insert(item.id)
             } else if let index = match {
                 var item = open[index]
                 let (existingQuantity, existingUnit) = amount(of: item)
                 if let quantity, let existingQuantity, let total = sum(existingQuantity, existingUnit, quantity, unit) {
+                    // Einträge von vor den Einzelpositionen: ihr bisheriger Stand ist die erste
+                    let before = item.parts.flatMap { $0.isEmpty ? nil : $0 }
+                        ?? [ShoppingPart(name: item.name, quantity: item.quantity, unit: item.unit)]
+                    item.parts = before + [part]
                     item.quantity = total.0
                     item.unit = total.1
                     // Steckte die Einheit im Namen („Knoblauchzehen“), steht sie jetzt davor
@@ -245,6 +282,7 @@ enum ShoppingMerge {
                 } else if let quantity {
                     item.quantity = quantity
                     item.unit = unit
+                    item.parts = [part]
                 }
                 if item.recipeId != recipeId { item.recipeId = nil }
                 guard item != open[index] else { continue }
@@ -257,7 +295,8 @@ enum ShoppingMerge {
                     quantity: quantity,
                     unit: unit,
                     aisle: ingredient.aisle ?? Aisle.guess(for: name),
-                    recipeId: recipeId
+                    recipeId: recipeId,
+                    parts: [part]
                 )
                 open.append(item)
                 insertedIds.insert(item.id)
@@ -367,6 +406,16 @@ enum PlanCalendar {
     static func key(for date: Date) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+
+    /// Welche Woche nach einem Tageswechsel oder einer Pause gezeigt wird. Das Küchen-iPad bleibt tagelang offen:
+    /// War die damals aktuelle Woche zu sehen oder war man lange weg, kommt die jetzt aktuelle –
+    /// sonst bleibt die Woche, zu der man gerade geblättert hat.
+    static func weekToShow(shown: Date, previousToday: Date, today: Date, awayFor: TimeInterval? = nil, resetAfter: TimeInterval = 600) -> Date {
+        let current = startOfWeek(containing: today)
+        if let awayFor, awayFor >= resetAfter { return current }
+        if shown == startOfWeek(containing: previousToday) { return current }
+        return shown
     }
 
     static func weekNumber(of date: Date) -> Int {

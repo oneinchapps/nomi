@@ -195,6 +195,15 @@ class NomiUITestCase: XCTestCase {
 }
 
 extension NomiUITestCase {
+    /// Wischen wie mit dem Finger: kurz aufsetzen, zügig waagerecht ziehen (XCUITests `swipeLeft` ist dafür zu abrupt)
+    @MainActor
+    func swipeWeek(_ app: XCUIApplication, toNext: Bool) {
+        let window = app.windows.firstMatch
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: toNext ? 0.85 : 0.15, dy: 0.6))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: toNext ? 0.15 : 0.85, dy: 0.6))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
     /// „Abteilung“ für einen Einkaufseintrag öffnen: iPhone per Wischen nach rechts, iPad (Spalten) per Halten
     @MainActor
     func chooseAisle(_ app: XCUIApplication, item: XCUIElement) {

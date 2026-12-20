@@ -11,6 +11,9 @@ struct WeekPlanView: View {
     /// Zählt Verschiebungen, nur für das haptische Feedback
     @State private var moves = 0
     @State private var width: CGFloat = 0
+    /// Wischen zwischen Wochen: Die Tage folgen dem Finger, die neue Woche schiebt sich von dieser Seite herein
+    @State private var swipeOffset: CGFloat = 0
+    @State private var slideEdge: Edge = .trailing
 
     /// iPad quer: Tage als Spalten nebeneinander
     private var isWide: Bool { width >= Metrics.boardWidth }
@@ -21,7 +24,7 @@ struct WeekPlanView: View {
     }
 
     private var isCurrentWeek: Bool {
-        plan.weekStart == PlanCalendar.startOfWeek(containing: .now)
+        plan.weekStart == PlanCalendar.startOfWeek(containing: plan.today)
     }
 
     var body: some View {
@@ -31,24 +34,15 @@ struct WeekPlanView: View {
                 // Unter dem Kopf statt darin, damit der Kopf in jeder Woche gleich hoch bleibt
                 if !isCurrentWeek {
                     Button("Zur aktuellen Woche", systemImage: "arrow.uturn.backward") {
-                        withAnimation { plan.weekStart = PlanCalendar.startOfWeek(containing: .now) }
+                        showWeek(PlanCalendar.startOfWeek(containing: plan.today))
                     }
                     .font(.captionSans)
                     .foregroundStyle(Color.ink)
                 }
-                if isWide {
-                    HStack(alignment: .top, spacing: 10) {
-                        ForEach(plan.days, id: \.self) { day in
-                            boardColumn(day)
-                        }
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(plan.days, id: \.self) { day in
-                            daySection(day)
-                        }
-                    }
-                }
+                weekDays
+                    .id(plan.weekStart)
+                    .transition(.push(from: slideEdge))
+                    .offset(x: swipeOffset)
                 if !plan.weekEntries.isEmpty {
                     Button("Zutaten der Woche einkaufen") {
                         shoppingSources = plan.weekEntries.compactMap { entry in
@@ -67,9 +61,23 @@ struct WeekPlanView: View {
             .padding(.bottom, 32)
             // Hochkant auf dem iPad: Liste in der Lesespalte
             .readableColumn(isWide ? .infinity : Metrics.readableWidth)
+            // Wischen blättert zwischen den Wochen; die Tage folgen dabei dem Finger
+            .horizontalSwipe(
+                onChanged: { swipeOffset = $0 * 0.6 },
+                onEnded: { translation, velocity in
+                    if translation < -80 || velocity < -600 {
+                        changeWeek(by: 1)
+                    } else if translation > 80 || velocity > 600 {
+                        changeWeek(by: -1)
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { swipeOffset = 0 }
+                    }
+                }
+            )
         }
         .background(Color.canvas.ignoresSafeArea())
         .trackWidth($width)
+        .sensoryFeedback(.selection, trigger: plan.weekStart)
         .refreshable { await plan.load() }
         .navigationDestination(for: UUID.self) { id in
             RecipeDetailView(recipeId: id)
@@ -110,7 +118,7 @@ struct WeekPlanView: View {
     }
 
     private var weekTitle: String {
-        let current = PlanCalendar.startOfWeek(containing: .now)
+        let current = PlanCalendar.startOfWeek(containing: plan.today)
         let weeks = PlanCalendar.calendar.dateComponents([.weekOfYear], from: current, to: plan.weekStart).weekOfYear ?? 0
         switch weeks {
         case 0: return "Diese Woche"
@@ -120,11 +128,43 @@ struct WeekPlanView: View {
         }
     }
 
+    @ViewBuilder
+    private var weekDays: some View {
+        if isWide {
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(plan.days, id: \.self) { day in
+                    boardColumn(day)
+                }
+            }
+        } else {
+            VStack(spacing: 0) {
+                ForEach(plan.days, id: \.self) { day in
+                    daySection(day)
+                }
+            }
+        }
+    }
+
+    private func changeWeek(by offset: Int) {
+        showWeek(PlanCalendar.calendar.date(byAdding: .weekOfYear, value: offset, to: plan.weekStart)!)
+    }
+
+    /// Spätere Woche kommt von rechts, frühere von links – bei Pfeilen wie beim Wischen
+    private func showWeek(_ start: Date) {
+        guard start != plan.weekStart else {
+            withAnimation(.spring(duration: 0.3)) { swipeOffset = 0 }
+            return
+        }
+        slideEdge = start > plan.weekStart ? .trailing : .leading
+        withAnimation(.smooth(duration: 0.35)) {
+            swipeOffset = 0
+            plan.weekStart = start
+        }
+    }
+
     private func weekButton(_ icon: String, label: String, offset: Int) -> some View {
         Button {
-            withAnimation(.smooth) {
-                plan.weekStart = PlanCalendar.calendar.date(byAdding: .weekOfYear, value: offset, to: plan.weekStart)!
-            }
+            changeWeek(by: offset)
         } label: {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
@@ -276,7 +316,7 @@ struct WeekPlanView: View {
 
     /// Wochentag klein, Tageszahl groß; heute im Himbeer-Kreis
     private func dateColumn(_ day: Date, horizontal: Bool = false) -> some View {
-        let isToday = PlanCalendar.calendar.isDateInToday(day)
+        let isToday = PlanCalendar.calendar.isDate(day, inSameDayAs: plan.today)
         // Im Board nebeneinander, in der Liste untereinander
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 0))
         return layout {

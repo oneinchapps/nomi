@@ -116,6 +116,25 @@ struct PlanCalendarTests {
         ])
         #expect(PlanCalendar.weekNumber(of: start) == 44)
     }
+
+    /// Das iPad bleibt über Nacht offen: Sonntag → Montag zieht die aktuelle Woche mit
+    @Test func newWeekFollowsWhenCurrentWeekWasShown() {
+        let sunday = date("2026-11-01 12:00"), monday = date("2026-11-02 00:01")
+        let shown = PlanCalendar.startOfWeek(containing: sunday)
+        let week = PlanCalendar.weekToShow(shown: shown, previousToday: sunday, today: monday)
+        #expect(PlanCalendar.key(for: week) == "2026-11-02")
+    }
+
+    @Test func browsedWeekStaysUnlessAwayLong() {
+        let tuesday = date("2026-10-27 12:00"), wednesday = date("2026-10-28 00:01")
+        let browsed = PlanCalendar.startOfWeek(containing: date("2026-11-04 12:00"))
+        // Zur nächsten Woche geblättert: bleibt über den Tageswechsel und nach kurzer Pause
+        #expect(PlanCalendar.weekToShow(shown: browsed, previousToday: tuesday, today: wednesday) == browsed)
+        #expect(PlanCalendar.weekToShow(shown: browsed, previousToday: tuesday, today: tuesday, awayFor: 60) == browsed)
+        // Nach zehn Minuten weg: wieder die aktuelle
+        let back = PlanCalendar.weekToShow(shown: browsed, previousToday: tuesday, today: tuesday, awayFor: 600)
+        #expect(PlanCalendar.key(for: back) == "2026-10-26")
+    }
 }
 
 struct MenuStateTests {

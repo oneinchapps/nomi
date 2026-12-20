@@ -283,6 +283,22 @@ final class ShoppingFlowTests: NomiUITestCase {
         await fulfillment(of: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: cart)], timeout: 5)
         XCTAssertEqual(app.buttons.matching(identifier: "item-Milch").count, 1)
         snapshot(app, "43-done-item-reopened")
+
+        // Zusammengezählt: klein darunter, wie die Positionen waren
+        field.tap()
+        field.typeText("500 ml Milch\n")
+        await fulfillment(of: [expectation(for: NSPredicate(format: "label CONTAINS '2,5 l'"), evaluatedWith: milk)], timeout: 5)
+        XCTAssertTrue(milk.label.replacingOccurrences(of: "\u{00A0}", with: " ").contains("2 l + 500 ml"), milk.label)
+        field.typeText("2 Knoblauchzehen\n")
+        field.typeText("1 Zehe Knoblauch\n")
+        let garlic = app.buttons["item-Knoblauch"]
+        XCTAssertTrue(garlic.waitForExistence(timeout: 5))
+        let partsShown = NSPredicate { _, _ in
+            garlic.label.replacingOccurrences(of: "\u{00A0}", with: " ").contains("2 Knoblauchzehen + 1 Zehe Knoblauch")
+        }
+        await fulfillment(of: [expectation(for: partsShown, evaluatedWith: garlic)], timeout: 5)
+        XCTAssertTrue(garlic.label.contains("3 Zehen"), garlic.label)
+        snapshot(app, "43b-parts")
     }
 
     @MainActor
@@ -468,6 +484,15 @@ final class ShoppingFlowTests: NomiUITestCase {
         back.tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertTrue(isOn("Mittwoch", before: "Donnerstag"))
+
+        // Wischen: nach links die nächste Woche, nach rechts zurück
+        swipeWeek(app, toNext: true)
+        XCTAssertTrue(app.staticTexts["Nächste Woche"].waitForExistence(timeout: 3), "Wischen nach links blättert nicht weiter")
+        XCTAssertFalse(entry.exists)
+        snapshot(app, "45-week-swiped")
+        swipeWeek(app, toNext: false)
+        XCTAssertTrue(app.staticTexts["Diese Woche"].waitForExistence(timeout: 3), "Wischen nach rechts blättert nicht zurück")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -388,6 +388,13 @@ struct LiveShoppingView: View {
                             .foregroundStyle(Color.inkMuted)
                             .lineLimit(1)
                     }
+                    // Zusammengezählt: wie die einzelnen Positionen waren
+                    if !item.checked, let parts = item.partsText {
+                        Text(parts)
+                            .font(.captionSans)
+                            .foregroundStyle(Color.inkMuted)
+                            .accessibilityIdentifier("parts-\(item.name)")
+                    }
                 }
                 Spacer(minLength: 8)
                 if item.checked, let by = checkedByPartner(item) {

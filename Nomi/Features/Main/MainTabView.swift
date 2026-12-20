@@ -10,6 +10,9 @@ final class AppNavigation {
 
 struct MainTabView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+    /// Wann die App in den Hintergrund ging – nach einer längeren Pause zeigt Woche wieder die aktuelle Woche
+    @State private var backgroundedAt: Date?
     @State private var navigation = AppNavigation()
     @State private var assistant: AssistantStore
     @State private var recipes: RecipeStore
@@ -82,6 +85,24 @@ struct MainTabView: View {
         .task { await decide.observeChanges() }
         .task { await cookingLog.load() }
         .task { await cookingLog.observeChanges() }
+        // Neuer Tag: Heute und Woche ziehen mit, auch wenn die App über Nacht offen bleibt
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            plan.refreshDay()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            plan.refreshDay()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                backgroundedAt = .now
+            case .active:
+                plan.refreshDay(awayFor: backgroundedAt.map { Date.now.timeIntervalSince($0) })
+                backgroundedAt = nil
+            default:
+                break
+            }
+        }
         .task {
             await observeTable("household_members", householdId: recipes.householdId) { [app] in
                 await app.loadHousehold()
