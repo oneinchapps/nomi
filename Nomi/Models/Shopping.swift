@@ -70,6 +70,22 @@ struct ShoppingItem: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+extension ShoppingItem {
+    /// Feste Reihenfolge der Liste: älteste zuerst, bei gleicher Zeit alphabetisch.
+    /// Was in einem Rutsch dazukommt (alle Zutaten eines Rezepts), hat in der Datenbank exakt dasselbe
+    /// created_at. Bei Gleichstand liefert Postgres eine zufällige Reihenfolge, und jedes Abhaken (ein Update)
+    /// verschiebt den Eintrag darin – ohne zweites Kriterium sortierte sich die Liste beim Abhaken um.
+    nonisolated static func listOrder(_ a: ShoppingItem, _ b: ShoppingItem) -> Bool {
+        let (timeA, timeB) = (a.createdAt ?? .distantPast, b.createdAt ?? .distantPast)
+        if timeA != timeB { return timeA < timeB }
+        switch a.name.localizedStandardCompare(b.name) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return a.id.uuidString < b.id.uuidString
+        }
+    }
+}
+
 /// Wiederkehrende Artikel (Milch, Eier …), die per Tap auf die Liste kommen.
 struct StapleItem: Codable, Identifiable, Hashable, Sendable {
     let id: UUID

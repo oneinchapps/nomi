@@ -114,7 +114,7 @@ final class ShoppingStore {
             if hasLoaded {
                 highlight(LiveShopping.newlyCheckedByOthers(old: self.items, new: loadedItems, me: userId))
             }
-            self.items = LiveShopping.applyPending(pendingChecks, to: loadedItems)
+            self.items = LiveShopping.applyPending(pendingChecks, to: loadedItems).sorted(by: ShoppingItem.listOrder)
             self.staples = loadedStaples
             // Ohne die Zusätze geht die Liste trotzdem – dann gelten Raten und Standard-Reihenfolge
             if let preferences = await preferences {
@@ -439,15 +439,19 @@ final class ShoppingStore {
 
     /// Lokal sofort anzeigen, der Server-Stand kommt per Realtime nach.
     private func apply(_ changed: [ShoppingItem]) {
+        // Ein gemeinsamer Zeitpunkt wie in der Datenbank (now() gilt für die ganze Anfrage) –
+        // sonst stünde ein neues Rezept erst in Zutaten-Reihenfolge da und sortierte sich nach dem Laden um
+        let now = Date.now
         for item in changed {
             if let index = items.firstIndex(where: { $0.id == item.id }) {
                 items[index] = item
             } else {
                 var item = item
-                item.createdAt = item.createdAt ?? .now
+                item.createdAt = item.createdAt ?? now
                 items.append(item)
             }
         }
+        items.sort(by: ShoppingItem.listOrder)
     }
 
     private func write(_ operation: () async throws -> Void) async {

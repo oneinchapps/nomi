@@ -151,7 +151,7 @@ enum ShoppingGrouping {
             known.contains(item.categoryKey) ? item.categoryKey : .aisle(item.aisle)
         }
         return order.compactMap { category in
-            groups[category.key].map { (category, $0.sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }) }
+            groups[category.key].map { (category, $0.sorted(by: ShoppingItem.listOrder)) }
         }
     }
 }

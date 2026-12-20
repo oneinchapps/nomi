@@ -283,6 +283,7 @@ supabase functions serve --env-file supabase/functions/.env     # alle Functions
   - Die Liste wird aus Rezepten gefüllt und zusammengeführt (`ShoppingMerge`, Einheiten vergleichbar gemacht), nach Abteilung sortiert und live gemeinsam abgehakt.
   - Jeder Artikel steht nur einmal auf der Liste: Kommt etwas dazu, das schon unter „Erledigt“ liegt, öffnet `ShoppingMerge.merge` diesen Eintrag wieder, mit der neuen Menge (die alte war schon gekauft). Ein offener Eintrag geht dabei vor; „Rückgängig“ legt ihn zurück zu „Erledigt“.
   - Wiederkehrende Einträge stehen in `staple_items`.
+  - **Reihenfolge** überall über `ShoppingItem.listOrder`: älteste zuerst, bei gleichem `created_at` alphabetisch. Ein Rezept kommt in einem Rutsch und damit mit identischem `created_at`; Postgres liefert solche Gleichstände zufällig, und jedes Abhaken (Update) verschiebt die Zeile – ohne zweites Kriterium sortierte sich die Liste beim Abhaken um.
   - **Kategorie wechseln:** Einen offenen Eintrag halten und in eine andere Kategorie ziehen. Leere Kategorien erreicht man per Wischen nach rechts („Abteilung“).
     - Die offenen Einträge sind dafür eine flache Liste aus Überschriften und Einträgen mit `onMove`; `CategoryMove` bestimmt die Kategorie aus der Überschrift über der Ablagestelle.
     - Gewählt wird überall im selben Blatt `CategoryPickerSheet`: alle Kategorien als Chips, die aktuelle mit Haken, `Aisle.guess` als dunkler Vorschlag.

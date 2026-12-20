@@ -55,6 +55,22 @@ struct ShoppingCategoriesTests {
         #expect(Set(groups[1].items.map(\.name)) == ["Milch", "Tofu"])
     }
 
+    /// Ein ganzes Rezept kommt mit demselben created_at an; die Datenbank liefert es nach jedem
+    /// Abhaken in anderer Reihenfolge. Die Liste muss trotzdem gleich bleiben.
+    @Test func sameTimestampKeepsOrderWhateverTheDatabaseReturns() {
+        let batch = Date(timeIntervalSince1970: 1_000)
+        let older = ShoppingItem(householdId: household, name: "Zucchini", aisle: .obstGemuese, createdAt: batch.addingTimeInterval(-60))
+        let recipe = ["Knoblauch", "Chili", "Petersilie", "Ähren-Mais"].map {
+            ShoppingItem(householdId: household, name: $0, aisle: .obstGemuese, createdAt: batch)
+        }
+        let order = CategoryCatalog(records: []).ordered(for: nil)
+        let expected = ["Zucchini", "Ähren-Mais", "Chili", "Knoblauch", "Petersilie"]
+        for shuffled in [recipe + [older], [older] + recipe.reversed(), [recipe[2], older, recipe[0], recipe[3], recipe[1]]] {
+            #expect(ShoppingGrouping.group(shuffled, order: order).first?.items.map(\.name) == expected)
+            #expect(shuffled.sorted(by: ShoppingItem.listOrder).map(\.name) == expected)
+        }
+    }
+
     @Test func rememberedOwnCategoryAppliesToNewItems() {
         let bio = UUID()
         let preferences = ["eier": AislePreference(householdId: household, nameKey: "eier", aisle: .kuehlregal, categoryId: bio)]
